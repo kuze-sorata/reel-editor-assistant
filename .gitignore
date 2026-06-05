@@ -1,0 +1,36 @@
+inputs/
+outputs/
+
+# Media and generated artifacts
+*.mov
+*.mp4
+*.m4v
+*.wav
+*.mp3
+*.aac
+*.srt
+*.ass
+*.log
+*_cut_log.json
+*_report.md
+*_transcript_ja.txt
+*_transcript_ja.json
+*_subtitles_en.txt
+*_subtitles_review.md
+*_subtitle_plan.json
+
+# Python
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Local environment
+.venv/
+.env

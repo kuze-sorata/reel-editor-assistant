@@ -1,0 +1,31 @@
+outputs_dir = "outputs"
+
+[silence]
+threshold_db = -35.0
+min_duration_ms = 500
+padding_before_ms = 120
+padding_after_ms = 160
+keep_start_ms = 0
+keep_end_ms = 0
+
+[subtitle_style]
+font = "Arial"
+font_size = 10
+primary_color = "&H00FFFFFF"
+outline_color = "&H00000000"
+outline = 1
+alignment = 2
+margin_v = 35
+max_chars_per_line = 28
+max_lines = 2
+
+[transcription]
+provider = "google"
+model = "base"
+language = "ja-JP"
+sample_rate_hertz = 16000
+audio_channel_count = 1
+
+[translation]
+provider = "manual"
+model = "gpt-4o-mini"

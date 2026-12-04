@@ -17,6 +17,12 @@ google = ["google-cloud-speech>=2.26.0"]
 [project.scripts]
 reel-editor = "reel_editor.cli:main"
 
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.setuptools.packages.find]
+include = ["reel_editor*"]

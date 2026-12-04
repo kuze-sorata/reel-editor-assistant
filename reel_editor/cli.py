@@ -37,6 +37,7 @@ from .transcribe import TranscriptionResult
 
 
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v"}
+VALIDATION_DURATIONS = {"ja": (0.4, 2.5), "en": (1.2, 5.5)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -73,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     process.add_argument("--transcript-only", action="store_true", help="Stop after preparing the working video and Japanese transcript output.")
     process.add_argument("--skip-subtitled-video", action="store_true", help="Only render the cut video and text files.")
     process.add_argument("--dry-run", action="store_true", help="Probe and plan without rendering videos.")
+    process.add_argument("--overwrite", action="store_true", help="Allow replacing existing transcript and subtitle files.")
     make_srt = subparsers.add_parser("make-srt", help="Create an SRT file from edited subtitle text.")
     make_srt.add_argument("subtitles_txt", type=Path, help="Subtitle text file, one cue or phrase per line.")
     make_srt.add_argument("--video", type=Path, help="Video whose duration should receive the cues. Required for timing inference.")
@@ -89,8 +91,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     validate_srt = subparsers.add_parser("validate-srt", help="Check an SRT file before importing it into CapCut.")
     validate_srt.add_argument("srt", type=Path, help="SRT file to validate.")
-    validate_srt.add_argument("--min-duration", type=float, default=1.2, help="Warn when a cue is shorter than this.")
-    validate_srt.add_argument("--max-duration", type=float, default=5.5, help="Warn when a cue is longer than this.")
+    validate_srt.add_argument(
+        "--timing-profile",
+        choices=["auto", "ja", "en"],
+        default="auto",
+        help="Duration thresholds. auto uses Japanese thresholds for file names containing _ja.",
+    )
+    validate_srt.add_argument("--min-duration", type=float, help="Warn when a cue is shorter than this.")
+    validate_srt.add_argument("--max-duration", type=float, help="Warn when a cue is longer than this.")
 
     draft = subparsers.add_parser("make-ja-draft-srt", help="Create a timed Japanese draft SRT directly from Google word timings.")
     draft.add_argument("--transcript-json", required=True, type=Path, help="Structured Japanese transcript JSON with word timings.")
@@ -110,6 +118,8 @@ def process_command(args: argparse.Namespace) -> int:
     inputs = discover_inputs(args.input)
     if not inputs:
         raise ReelEditorError(f"No video files found: {args.input}")
+    if not args.overwrite and not args.dry_run:
+        _ensure_no_existing_outputs(inputs, output_dir, transcript_only=args.transcript_only)
     for video_path in inputs:
         process_one(video_path, output_dir, config, args)
     return 0
@@ -121,6 +131,21 @@ def discover_inputs(path: Path) -> list[Path]:
     if path.is_dir():
         return sorted(item for item in path.iterdir() if item.suffix.lower() in VIDEO_EXTENSIONS)
     raise ReelEditorError(f"Input path does not exist: {path}")
+
+
+def _ensure_no_existing_outputs(inputs: list[Path], output_dir: Path, *, transcript_only: bool) -> None:
+    names = ["transcript_ja.txt", "metadata/transcript_ja.json", "metadata/subtitles_ja_draft.srt"]
+    if not transcript_only:
+        names += ["subtitles_en.txt", "metadata/subtitles_en.srt"]
+    existing = [
+        path for video in inputs for name in names if (path := output_dir / video.stem / name).exists()
+    ]
+    if existing:
+        listing = "\n".join(f"  {path}" for path in existing)
+        raise ReelEditorError(
+            f"Existing outputs would be overwritten:\n{listing}\n"
+            "To regenerate SRT from edited text, use make-srt. To replace these files, pass --overwrite."
+        )
 
 
 def process_one(video_path: Path, output_dir: Path, config, args: argparse.Namespace) -> None:
@@ -164,10 +189,11 @@ def process_one(video_path: Path, output_dir: Path, config, args: argparse.Names
         render_cut_video(video_path, cut_video, plan)
 
     if args.transcript_file:
+        # Only the text is replaced; existing word timings stay, since recovering them needs another API call.
         transcription = TranscriptionResult(
             text=args.transcript_file.read_text(encoding="utf-8").strip(),
-            words=[],
-            speech_segments=[],
+            words=load_word_timings(transcript_json_path),
+            speech_segments=load_speech_segments(transcript_json_path),
         )
     else:
         transcription = transcribe(working_video, config.transcription)
@@ -199,7 +225,11 @@ def process_one(video_path: Path, output_dir: Path, config, args: argparse.Names
         english_lines = read_subtitle_text(args.english_subtitles_file)
     else:
         english_lines = generate_english_lines(transcript, config.translation)
-    write_subtitle_text(subtitles_txt_path, english_lines)
+        # Manual translation yields no lines, so keep the edited ones.
+        if not english_lines and subtitles_txt_path.exists():
+            english_lines = read_subtitle_text(subtitles_txt_path)
+    if args.english_subtitles_file or english_lines or not subtitles_txt_path.exists():
+        write_subtitle_text(subtitles_txt_path, english_lines)
     write_review_markdown(review_path, transcript_ja=transcript, english_lines=english_lines)
     subtitle_plan = build_subtitle_plan_from_timings(
         english_lines,
@@ -234,7 +264,18 @@ def make_srt_command(args: argparse.Namespace) -> int:
         subtitle_plan = build_plan_from_existing_cues(read_srt(args.subtitles_txt))
     elif args.timed_srt:
         lines = read_subtitle_text(args.subtitles_txt)
-        subtitle_plan = build_plan_from_srt_times_and_text(read_srt(args.timed_srt), lines)
+        timed_cues = read_srt(args.timed_srt)
+        if len(lines) != len(timed_cues):
+            effect = (
+                "remaining cues keep the text from the timed SRT"
+                if len(lines) < len(timed_cues)
+                else "extra lines are dropped"
+            )
+            print(
+                f"warning: {len(lines)} text lines for {len(timed_cues)} timed cues; {effect}.",
+                file=sys.stderr,
+            )
+        subtitle_plan = build_plan_from_srt_times_and_text(timed_cues, lines)
     else:
         timing = JAPANESE_TIMING if profile == "ja" else ENGLISH_TIMING
         lines = prepare_subtitle_lines(read_subtitle_text(args.subtitles_txt), profile=profile)
@@ -264,11 +305,15 @@ def make_srt_command(args: argparse.Namespace) -> int:
 def validate_srt_command(args: argparse.Namespace) -> int:
     config = load_config(args.config)
     cues = read_srt(args.srt)
+    profile = args.timing_profile
+    if profile == "auto":
+        profile = "ja" if "_ja" in args.srt.stem.lower() else "en"
+    min_duration, max_duration = VALIDATION_DURATIONS[profile]
     issues = validate_srt_cues(
         cues,
         config.subtitle_style,
-        min_duration=args.min_duration,
-        max_duration=args.max_duration,
+        min_duration=min_duration if args.min_duration is None else args.min_duration,
+        max_duration=max_duration if args.max_duration is None else args.max_duration,
     )
     print(f"checked: {args.srt}")
     print(f"cues: {len(cues)}")

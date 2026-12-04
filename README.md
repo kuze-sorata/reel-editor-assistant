@@ -32,17 +32,22 @@ Instagram リール制作で面倒になりやすい字幕作業を減らすた�
 
 ## Setup
 
-このリポジトリでは `.venv` を使う。
+このリポジトリでは [uv](https://docs.astral.sh/uv/) で `.venv` を管理する。
 
 ```powershell
-C:\Users\21td031\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
+uv sync
 ```
 
 Google Speech-to-Text を使う場合:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -e ".[google]"
+uv sync --extra google
+```
+
+テストを実行する場合:
+
+```powershell
+uv run --extra google pytest
 ```
 
 Google Cloud の認証は Application Default Credentials を使う。通常は `gcloud auth application-default login` 済みであれば、標準の認証ファイルを自動検出する。Codex実行時に認証が見つからない場合は、次の環境変数で明示する。
@@ -88,6 +93,22 @@ Codex は内部で以下のコマンドを使う。
 .\.venv\Scripts\python.exe -m reel_editor --config config.example.toml make-srt outputs\clip1\subtitles_ja.txt --timed-srt outputs\clip1\metadata\subtitles_ja_draft.srt --output outputs\clip1\metadata\subtitles_ja.srt
 ```
 
+保存済みの単語時刻から日本語下書きSRTを作り直す場合:
+
+```powershell
+.\.venv\Scripts\python.exe -m reel_editor --config config.example.toml make-ja-draft-srt --transcript-json outputs\clip1\metadata\transcript_ja.json --output outputs\clip1\metadata\subtitles_ja_draft.srt
+```
+
+`--timed-srt` を使うときは、本文の行数を下書きSRTの字幕数にそろえる。行数が異なる場合は警告が出る。
+
+SRTを検証する場合:
+
+```powershell
+.\.venv\Scripts\python.exe -m reel_editor --config config.example.toml validate-srt outputs\clip1\metadata\subtitles_ja.srt
+```
+
+表示時間の基準はファイル名から選ぶ。`_ja` を含む場合は日本語向け（0.4〜2.5秒）、それ以外は英語向け（1.2〜5.5秒）で、`--timing-profile ja` / `en` でも指定できる。
+
 焼き込み動画を確認用に作る場合:
 
 ```powershell
@@ -128,6 +149,12 @@ Codex は内部で以下のコマンドを使う。
 .\.venv\Scripts\python.exe -m reel_editor process inputs\clip1.mov --transcript-file transcript.txt
 ```
 
+`process` は、文字起こしや字幕のファイルがすでにある場合、何も書き換えずに停止する。置き換える場合は `--overwrite` を付ける。
+
+- `--overwrite` を付けると Google Speech-to-Text を再実行し、文字起こしと下書きSRTを置き換える
+- `--transcript-file` と併用すると、本文だけを差し替えて保存済みの単語時刻を引き継ぐ（動画とカット設定が同じ場合に使う）
+- 標準の `manual` 設定では、編集済みの `subtitles_en.txt` を引き継ぎ、`subtitles_en.srt` を作り直す。手で調整したSRTの時刻は置き換わる
+
 想定出力:
 
 ```text
@@ -142,9 +169,13 @@ outputs/
     subtitles_en.txt
     metadata/
       transcript_ja.json
+      subtitles_ja_draft.srt
       subtitles_ja.srt
       subtitles_en.srt
-      subtitle_plan.json
+      subtitle_plan_ja_draft.json
+      subtitle_plan_ja.json      # make-srt（日本語）
+      subtitle_plan_en.json      # make-srt（英語）
+      subtitle_plan.json         # process
       subtitles_review.md
       cut_log.json
       report.md
@@ -171,3 +202,4 @@ CapCut Desktop に読み込む基本ファイルは、入力動画そのもの�
 ## Documents
 
 - [Requirements](docs/REQUIREMENTS.md)
+- [字幕作成ワークフロー](docs/SUBTITLE_WORKFLOW.md)

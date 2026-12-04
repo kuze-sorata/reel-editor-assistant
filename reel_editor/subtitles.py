@@ -357,7 +357,7 @@ def validate_srt_cues(
             issues.append(SubtitleValidationIssue("error", cue.index, "Cue end is not after start."))
         elif duration < min_duration:
             issues.append(
-                SubtitleValidationIssue("warning", cue.index, f"Cue is short for English reading: {duration:.2f}s.")
+                SubtitleValidationIssue("warning", cue.index, f"Cue is short: {duration:.2f}s.")
             )
         elif duration > max_duration:
             issues.append(

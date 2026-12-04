@@ -19,12 +19,12 @@ class SilenceConfig:
 @dataclass(frozen=True)
 class SubtitleStyle:
     font: str = "Arial"
-    font_size: int = 36
+    font_size: int = 10
     primary_color: str = "&H00FFFFFF"
     outline_color: str = "&H00000000"
-    outline: int = 3
+    outline: int = 1
     alignment: int = 2
-    margin_v: int = 260
+    margin_v: int = 35
     max_chars_per_line: int = 28
     max_lines: int = 2
 

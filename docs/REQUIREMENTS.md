@@ -173,6 +173,9 @@ outputs/
       subtitles_ja_draft.srt
       subtitles_ja.srt
       subtitles_en.srt
+      subtitle_plan_ja_draft.json
+      subtitle_plan_ja.json
+      subtitle_plan_en.json
       subtitle_plan.json
       subtitles_review.md
       cut_log.json
@@ -192,7 +195,7 @@ outputs/
 - `metadata/subtitles_ja_draft.srt`: Google の単語時刻から作る、日本語字幕の時間コード付き下書き
 - `metadata/subtitles_ja.srt`: CapCut Desktop に読み込む日本語字幕
 - `metadata/subtitles_en.srt`: CapCut Desktop に読み込む英語字幕
-- `metadata/subtitle_plan.json`: 日本語発話区間と英語字幕表示区間の対応を保存する字幕計画
+- `metadata/subtitle_plan*.json`: 日本語発話区間と字幕表示区間の対応を保存する字幕計画（生成コマンドと言語ごとに分かれる）
 - `metadata/subtitles_review.md`: 日本語文字起こしと英語字幕案を見比べるためのレビュー用ファイル
 - `metadata/cut_log.json`: 検出・カットした区間のログ
 - `metadata/report.md`: 人間が読むための処理結果サマリー

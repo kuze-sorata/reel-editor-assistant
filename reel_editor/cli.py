@@ -37,7 +37,7 @@ from .transcribe import TranscriptionResult
 
 
 VIDEO_EXTENSIONS = {".mov", ".mp4", ".m4v"}
-VALIDATION_DURATIONS = {"ja": (0.4, 2.5), "en": (1.2, 5.5)}
+VALIDATION_DURATIONS = {"ja": (0.4, 5.5), "en": (1.2, 5.5)}
 
 
 def main(argv: list[str] | None = None) -> int:

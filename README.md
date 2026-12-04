@@ -107,7 +107,7 @@ SRTを検証する場合:
 .\.venv\Scripts\python.exe -m reel_editor --config config.example.toml validate-srt outputs\clip1\metadata\subtitles_ja.srt
 ```
 
-表示時間の基準はファイル名から選ぶ。`_ja` を含む場合は日本語向け（0.4〜2.5秒）、それ以外は英語向け（1.2〜5.5秒）で、`--timing-profile ja` / `en` でも指定できる。
+表示時間の基準はファイル名から選ぶ。`_ja` を含む場合は日本語向け（0.4〜5.5秒）、それ以外は英語向け（1.2〜5.5秒）で、`--timing-profile ja` / `en` でも指定できる。
 
 焼き込み動画を確認用に作る場合:
 
